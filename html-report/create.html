@@ -1,0 +1,434 @@
+<!-- HTML Report/create.html -->
+
+<script>
+const overview = document.getElementById('overview');
+const insights = document.getElementById('insights');
+const the_end = document.getElementById('the_end');
+var number_of_insights_per_group = []; // populated per group in createGroupInsights — used by change_page tab for navigation
+var quiz_answer_per_group = []; // populated per group in createSubmitButton — used by quiz answer validation
+
+init(); // runs on page load — checks for pipeline-launched mode via URL params
+
+function init() {
+  if (url_params.spreadsheet_id) {
+    folder_id = url_params.folder_id || null;
+    hideProgramUI();
+    google.script.run.withSuccessHandler(createHtmlReport).getSpreadsheetData(url_params.spreadsheet_id);
+  }
+}
+
+function getData() {
+  hideProgramUI();
+
+  let data_url = document.getElementById('file1');
+  let url = data_url.value;
+  let id = getFileId(url);
+
+  google.script.run.withSuccessHandler(createHtmlReport).getSpreadsheetData(id);
+}
+
+function createHtmlReport(stringified_data) {
+  let data = JSON.parse(stringified_data);
+  createHtmlOverview(data);
+  createHtmlInsights(data);
+  createHtmlEnd();
+
+  getPath(); // defined in change_page tab — initializes navigation state
+  exportHtml(); // defined in export tab — writes rendered HTML to Drive
+}
+
+function createHtmlOverview(data) {
+  let overview_data = data.data.overview;
+  overview_data.project_details.date = getDate(); //Update date
+
+  createOpening(overview_data);
+  createTopic(overview_data);
+  createStudyDesign(overview_data);
+  createInsightsTldr(overview_data);
+}
+
+function createOpening(overview_data) {
+  let project_details = overview_data.project_details;
+
+  let opening_schema = ["researchers","stakeholders","date"];  // field order controls display sequence, must match schema field names
+  let section = createSection(overview_rooms[0],"div",true);
+
+  let project_name = createElement(project_details.project_name,"h1","mb-5");
+  let lines = iterateSchemaToCreateLines(opening_schema,project_details);
+  let line_grid = createGrid(lines,"md","8");
+
+  section.append(project_name,line_grid);
+  overview.append(section);
+}
+
+function createTopic(overview_data) {
+  let topic_data = overview_data.topic;
+  let section = createSection(overview_rooms[1],"div",true); 
+
+  let topic_header = createElement(prettify(overview_rooms[1]),"h2","mb-5");
+  
+  let topic = createElement(topic_data.name,"h3");
+  let topic_description = createElement(topic_data.description,"p");
+
+  let images = topic_data.image_urls;
+  let image = createImage(images[0].url); //gets only the 1st image URL from an array of URLs
+  
+  let text_grid = createGrid([[topic],[topic_description]],"md","12");
+  let topic_grid = createGridRow();
+  let text_column = createGridColumn("md",4,text_grid);
+  let image_column = createGridColumn("md",6,image);
+  
+  topic_grid.append(text_column,image_column);
+  
+  section.append(topic_header,topic_grid);
+  overview.append(section);
+}
+
+function createStudyDesign(overview_data) {
+  let project_details = overview_data.project_details;
+
+  let study_design_schema = ["objective","research_method","sample_size","location"]; // field order controls display sequence, must match schema field names
+  let section = createSection(overview_rooms[2],"div",true); 
+
+  let study_design_header = createElement(prettify(overview_rooms[2]),"h2","mb-5");
+  let lines = iterateSchemaToCreateLines(study_design_schema,project_details);
+  let line_grid = createGrid(lines,"md","8");
+
+  section.append(study_design_header,line_grid);
+  overview.append(section);
+}
+
+function createInsightsTldr(overview_data) {
+  let insights_summary = overview_data.summary.insights;
+  let section = createSection(overview_rooms[3],"div",true); 
+
+  let insights_tldr_header = createElement(prettify(overview_rooms[3]),"h2","mb-5");
+  let insights_tldr = createElement(insights_summary.tldr,"p");
+  let tldr_grid = createGrid([[insights_tldr]],"md","8");
+
+  section.append(insights_tldr_header,tldr_grid);
+  overview.append(section);
+}
+
+function createHtmlInsights(data) {
+  
+  let groups = data.data.groups;
+
+  for (let s = 0; s < groups.length; s++) {
+    let group = groups[s];
+    let group_insights = getInsightsByGroup(data, group.name);
+    let group_id = "group_" + s;
+    let group_section = createSection(group_id,'div');
+
+    createTitle(group.name,group_section,group_id);
+    createQuiz(group,group_section,group_id);
+    createGroupInsights(group_insights,group_section,group_id);
+
+    insights.append(group_section);
+  }
+}
+
+function getInsightsByGroup(data, groupName) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  return data.data.insights.filter(insight => insight.group === groupName);
+}
+
+function createTitle(text,group_section,group_id) {
+  let title_id = group_id + "_" + group_rooms[0];
+  let section = createSection(title_id,'div'); //This represents a full page section but, to avoid adding padding, we won't pass "true"
+  let v_section = createVSection();
+  let title = createElement(text,"h1");
+  section.classList.add("container"); //Adding this class here manually instead of during section creation.
+  title.classList.add("text-center");
+
+  v_section.append(title);
+  section.append(v_section);
+  group_section.append(section);
+}
+
+function createQuiz(group,group_section,group_id) {
+  let quiz_data = group.quiz;
+  let quiz = createSection(group_id + "_" + group_rooms[1],'div');
+  let form = createSection(group_id + "_form",'form',true);
+  let answer_section = createSection(group_id + "_answer",'div');
+  let answer_section_wrapper = createVSection(); // create wrapper to center answer vertically
+  
+  let quiz_question = createElement(quiz_data.question,"h3","mb-5");
+  let single_select = createSingleSelect(quiz_data.options,group_id);
+  let submit_button = createSubmitButton(quiz_data.correct_answer,group_id);
+
+  form.style.display = "block"; //Reverse the hiding set by the createSection() function
+  answer_section_wrapper.id = group_id + "_answer_wrapper"
+  answer_section_wrapper.classList.add("d-none","v-wrapper","answer-wrapper") // d-none fully removes the section from layout — display:none alone is insufficient in Bootstrap
+
+  let quiz_grid = createGrid([[quiz_question],[single_select],[submit_button]],"md","8");
+
+  answer_section_wrapper.append(answer_section);
+  form.append(quiz_grid);
+  quiz.append(form,answer_section_wrapper);
+  group_section.append(quiz);
+}
+
+function createSingleSelect(options,group_id) {
+  let name = group_id + "_quiz_options";
+  let single_select = document.createElement('div');
+
+  for (let i = 0; i < options.length; i++) {
+    let input_element = document.createElement("input");
+    let label_element = document.createElement("label");
+    let option_id = group_id + "_quiz_option_" + i;
+
+    input_element.id = option_id;
+    input_element.type = "radio";
+    input_element.name = name;
+    input_element.value = options[i];
+    input_element.classList.add("me-2"); 
+
+    label_element.htmlFor = option_id;
+    label_element.textContent = options[i];
+    label_element.classList.add("quiz-options");
+
+    let option_content_element = document.createElement("div");
+    option_content_element.append(input_element,label_element);
+
+    let option_row = createGridRow();
+    let option_column = createGridColumn("md","12",option_content_element);
+    option_row.append(option_column);
+    option_row.classList.add("mb-4");
+    single_select.append(option_row);
+  }
+
+  return single_select;
+}
+
+function createSubmitButton(answer,group_id) {
+  let button = document.createElement("button");
+  button.textContent = "SUBMIT";
+  button.classList.add("btn","btn-primary"); 
+  button.id = group_id + "_button";
+
+  quiz_answer_per_group.push(answer); // accumulates correct answers in order — consumed by quiz validation logic
+  return button;
+}
+
+function createGroupInsights(group_insights,group_section,group_id) {
+  let group_insights_section = createSection(group_id + "_" + group_rooms[2],"div");
+  let number_of_insights = group_insights.length;
+  number_of_insights_per_group.push(number_of_insights); // accumulates per-group counts — consumed by change_page tab for navigation
+
+  for (let i = 0; i < number_of_insights; i++) {
+    let insight_id = group_id + "_insight_" + i;
+    let insight = group_insights[i];
+    let insight_section = createInsight(insight, insight_id);
+    group_insights_section.append(insight_section);
+  }
+
+  group_section.append(group_insights_section);
+}
+
+function createInsight(insight, insight_id) {
+  let primary_insight = createElement(insight.primary_insight,"h3");
+  let details = createElement(insight.details,"p");
+  let quote = createElement(insight.quote,"p","fs-2");
+
+  let text_grid = createGrid([[primary_insight],[details]],"md","12");
+  let image_grids = createImageGrids(insight.images);
+  let quote_grid = createQuoteGrid(quote);
+
+  let insight_section = createInsightLayout(insight_id,text_grid,image_grids,quote_grid);
+  return insight_section;
+}
+
+function createImageGrids(images) {  
+  let image_grids = []
+  for (let i = 0; i < images.length; i++) { 
+    let image = images[i];
+    let image_element = createImage(image.url,"mb-3");
+    let image_description = createElement(image.description,"p");
+    let image_grid = createGrid([[image_element],[image_description]],"md","12");
+    image_grids.push(image_grid);
+  }
+  return image_grids;
+}
+
+function createQuoteGrid(quote) {
+  let left_quote = createElement('"',"p","quotation-mark");
+  let right_quote = createElement('"',"p","quotation-mark");
+
+  let quote_grid = createGrid([[left_quote],[quote],[right_quote]],"md","10");
+  quote_grid.classList.add("my-5");
+
+  return quote_grid;
+}
+
+function createInsightLayout(insight_id,text_grid,image_grids,quote_grid) {
+  let insight_section = createSection(insight_id,'div',true);
+
+  for (let i = 0; i < image_grids.length; i++) {
+    let image_grid = image_grids[i];
+
+    if (i==0) { // first image pairs with text in a two-column layout; additional images get their own full-width row
+      let insight_grid = createGrid([[text_grid,image_grid]],"md","5");
+      insight_section.append(insight_grid,quote_grid);
+    }
+    else {
+      let insight_grid = createGrid([[image_grid]],"md","5");
+      insight_section.append(insight_grid);
+    }
+  }
+
+  return insight_section;
+}
+
+function createHtmlEnd() {
+  let thank_you_wrapper = createVSection();
+  thank_you_wrapper.id = "thank_you_wrapper";
+  thank_you_wrapper.classList.add("d-none","v-wrapper");
+
+  let section = createSection("thank_you","div",true); 
+  section.textContent = "Thank You!";
+
+  thank_you_wrapper.append(section);
+  the_end.append(thank_you_wrapper);
+}
+
+function iterateSchemaToCreateLines(schema,data) {
+  let lines = [];
+  for (let i = 0; i < schema.length; i++) { //using schema to control the iteration order
+    let key = schema[i]; 
+    let value = data[key];
+    let line = createLine(key,value);
+    lines.push([line]); //store as an array within an array to be compatible with createGrid() implementation
+  }
+  return lines
+}
+
+function createLine(key,value){
+  let line = document.createElement('p'); 
+
+  let keySpan = document.createElement('span');
+  keySpan.textContent = prettify(key) + ': ';
+  keySpan.classList.add('line-header'); // add class to make this bold
+
+  let valueSpan = document.createElement('span');
+  valueSpan.textContent = value;
+
+  line.append(keySpan);
+  line.append(valueSpan);
+
+  return line
+}
+
+function createSection(id,type,full_page_section) {
+  let section = document.createElement(type);
+  section.id = id;
+  section.style.display = "none";
+  section.classList.add("animate__animated");
+
+  if(full_page_section) {
+    section.classList.add("container","full-page");
+  }
+
+  return section;
+}
+
+function createVSection() {
+  let section = document.createElement("div");
+  section.classList.add("d-flex","justify-content-center", "align-items-center", "min-vh-100");
+
+  return section;
+}
+
+function createElement(text,type,class_to_add =false) {
+  let element = document.createElement(type);
+  element.textContent = text;
+
+  if(class_to_add) {
+    element.classList.add(class_to_add); 
+  }
+
+  return element;
+}
+
+function createImage(url,class_to_add=false) {
+  let image = document.createElement('img');
+  let id = getFileId(url);
+  image.src = "https://lh3.googleusercontent.com/d/" + id;
+  image.classList.add("img-fluid");
+
+  if(class_to_add) {
+    image.classList.add(class_to_add); 
+  }
+
+  return image;
+}
+
+function createGrid(content,breakpoint,column_size) {
+  let grid = document.createElement("div");
+
+  for (let i = 0; i < content.length; i++) { 
+    let row = createGridRow();
+
+    let row_columns = content[i];
+    for (let j = 0; j < row_columns.length; j++) {
+      let column = createGridColumn(breakpoint,column_size,row_columns[j])
+      row.append(column);
+    }
+    grid.append(row);
+  }
+
+  return grid;
+}
+
+function createGridRow(justify_content="justify-content-center") {
+  let row = document.createElement("div");
+  row.classList.add("row", justify_content);
+
+  return row
+}
+
+function createGridColumn(breakpoint,column_size,column_content) {
+  let column = document.createElement("div");
+  column.classList.add("col-" + breakpoint + "-" + column_size);
+  column.append(column_content);
+
+  return column
+}
+
+/** 
+ * Converts underscore_separated keys to Title Case display labels.
+ */
+
+function prettify(text) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  return text.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+function getDate() {
+  let date = new Date();
+  date = date.toLocaleString("en-US",{month:"long",day:"numeric",year:"numeric"});
+  return date;
+}
+
+/**
+ * Extracts the file ID from a Google Drive file URL.
+ */
+
+function getFileId(url) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  try {
+    let regex =/(d\/)(.+)(\/)/;
+    let id = regex.exec(url)[2];
+    return id;
+  }
+  catch(err) {
+    return null;
+  }
+}
+
+function hideProgramUI() {
+  let program_ui = document.getElementById('html_report_program');
+  program_ui.classList.add("d-none");
+}
+
+</script>

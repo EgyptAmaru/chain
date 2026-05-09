@@ -1,0 +1,313 @@
+<!-- App/collect_create.html -->
+<script>
+
+startProgram(); // called here because function declarations are hoisted, making this safe before definitions.
+
+function startProgram() {
+  const function_button = document.getElementById("function_button");
+
+  function_button.addEventListener("click", (event) => {
+    event.preventDefault();
+    let selected_function = getSelectedFunction();
+
+    if (selected_function) {
+      hideFunctionForm();
+      startLoading();
+      displayFunctionInputFields(selected_function);
+    }
+  });
+}
+
+function displayFunctionInputFields(selected_function) {
+  if (selected_function == "create from spreadsheet") {
+    showSpreadsheetInputField();
+    getData(false);
+  }
+
+  else {
+    let file_type = selected_function.replace("analyze ",""); // strips "analyze " prefix to match backend file_type values
+    updateDataFolderLabel(file_type);
+    showAnalysisInputFields();
+    getData(true);
+  }
+
+  stopLoading();
+  showInputFilesForm();
+}
+
+function getData(analyze_data) {
+  const input_files_button = document.getElementById("input_files_button");
+
+  input_files_button.addEventListener("click", (event) => {
+    event.preventDefault();
+    hideInputFilesForm();
+    startLoading();
+
+    if (analyze_data) {
+      getOverviewJSONforHTML();
+    }
+    else {
+      getEgyptAISpreadsheetData();
+    }
+  });
+}
+
+function getEgyptAISpreadsheetData() {
+  let egypt_ai_spreadsheet_url = document.getElementById('egypt_ai_spreadsheet_url');
+  let url = egypt_ai_spreadsheet_url.value;
+  let id = getFileId(url);
+
+  google.script.run.withSuccessHandler(createHtmlFromSpreadsheetData).getSpreadsheetData(id);
+}
+/** 
+ * Reshapes spreadsheet server response and routes to createHtmlOverview, bypassing analysis.
+ */
+
+function createHtmlFromSpreadsheetData(stringified_data) {
+  let all_data = JSON.parse(stringified_data);
+  let overviewResults = {data: all_data.data.overview,overview_schema: all_data.overview_schema};
+  createHtmlOverview(overviewResults,all_data);
+}
+
+/**
+ * Gate 1: sends research plan to server for project detail extraction. Researcher reviews before pipeline runs.
+ */
+
+function getOverviewJSONforHTML() {
+  const research_plan_url = document.getElementById('research_plan_url');
+  let url_value = research_plan_url.value;
+
+  google.script.run.withSuccessHandler(createHtmlOverview)
+    .getOverviewJSON(url_value);
+}
+
+function createHtmlOverview(overviewResults, all_data = false) {
+  let data = overviewResults.data;
+  let schema = overviewResults.overview_schema;
+
+  let overview = fillMissingKeys(data, schema);
+  const overview_form = document.getElementById('overview');
+  let overview_header = createElement("Overview",'h2',"my-5");
+  overview_form.append(overview_header); 
+
+  createHtmlProjectDetailsComponent(overview.project_details,overview_form);
+  createHtmlTopicComponent(overview.topic,overview_form);
+
+  let submit_button = createSubmitButton("overview_button");
+  let button_grid = createGrid([[submit_button]],"md",7);
+
+  overview_form.append(button_grid);
+  stopLoading();
+  showOverviewForm();
+
+  commitOverviewData(overview,all_data);
+}
+
+function createHtmlProjectDetailsComponent(component,overview_form) {
+  formatForHtml(component);
+
+  // Keys must match project_details fields in the JSON schema. Order controls form field display sequence.
+  let project_details_keys = ["project_name","researchers","stakeholders", "objective","research_questions","research_method","sample_size","location"]
+  for (const key of project_details_keys) {
+    let value = component[key];
+    let item_grid = createHorizontalLabeledTextInputGrid("project_details_" + key,key,value,{"label": 2,"input": 5});
+    overview_form.append(item_grid);
+  }
+}
+
+function createHtmlTopicComponent(component,overview_form) {
+  formatForHtml(component);
+  let topic_keys = ["name","description","image_urls"];
+  for (const key of topic_keys) {
+    let value = component[key];
+    let item_grid = createHorizontalLabeledTextInputGrid("topic_" + key,"topic_" + key,value,{"label": 2,"input": 5});
+    overview_form.append(item_grid);
+  }
+}
+
+function commitOverviewData(overview,all_data) {
+  let overview_button = document.getElementById("overview_button");
+  overview_button.addEventListener("click", (event) => {
+    event.preventDefault();
+    hideOverviewForm();
+    startLoading();
+
+    commitOverview(overview);
+
+    if (all_data) { // data already collected from spreadsheet path — skip analysis
+      createHtmlAnalysisResults(all_data); //skip research data collection/analysis
+    }
+    else {
+      getResultsJSONforHTML(overview)
+    }
+  });
+}
+
+function getResultsJSONforHTML(overview) {
+  const data_folder_url = document.getElementById('data_folder_url');
+  let folder_url_value = data_folder_url.value;
+  
+  let selected_function = getSelectedFunction();
+  let file_type = selected_function.replace("analyze ","");
+
+  google.script.run.withSuccessHandler(createHtmlAnalysisResults)
+    .getAnalysisResultsJSON(folder_url_value,file_type,overview);
+}
+
+/**
+ * Gate 2: surfaces AI-generated insights for researcher review before export generation.
+ */
+
+function createHtmlAnalysisResults(analysisResults) {
+  // TODO [Error Handling Cleanup]: remove debug console.log calls before production use.
+  console.log("Analysis Results: ");
+  console.log(analysisResults);
+
+  let data = analysisResults.data;
+  let schema = analysisResults.schema;
+  let all_data = fillMissingKeys(data, schema);   // TODO [fillMissingKeys Refactor]: fillMissingKeys currently handles both validation and normalization.
+
+  const analysis_results_form = document.getElementById("analysis_results");
+  let summary = all_data.overview.summary;
+
+  let summary_header = createElement("Summary","h2","my-5");
+  let html_summary = createHtmlSummary(summary);
+
+  let insights_header = createElement("Insights","h2","my-5");
+  let html_insights = createHtmlInsights(all_data);
+  let submit_button = createSubmitButton("insights_button");
+  let button_grid = createGrid([[submit_button]],"md",10);
+
+  analysis_results_form.append(summary_header,html_summary,insights_header,html_insights,button_grid);
+  stopLoading();
+  showAnalysisResultsForm();
+  commitInsightsData(all_data);
+}
+
+function createHtmlSummary(summary) {
+  let summary_section = document.createElement("div");
+
+  let insight_summary = createSummaryGrid(summary,"insights","Top Insight");
+  let rec_summary = createSummaryGrid(summary,"recommendations","Top Rec");
+  summary_section.append(insight_summary,rec_summary);
+
+  return summary_section;
+}
+
+function createSummaryGrid(summary,component_key,top_header) {
+  let tldr_id = component_key + "_tldr";
+  let top_id = component_key + "_top_items";
+
+  let tldr_item = getLabeledTextInputItem(tldr_id,tldr_id,summary[component_key].tldr);
+  tldr_item.classList.add("tldr-item"); 
+
+  let top_results = summary[component_key].top_items;
+  let top_section = document.createElement("div");
+  for (let i = 0; i < top_results.length; i++) {
+    let id = top_id + "_" + i;
+    let label = top_header + " " + (i + 1);
+    let top_result = top_results[i];
+
+    let top_item = createHorizontalLabeledTextInputGrid(id,label,top_result,{"label": 4,"input": 8});
+    top_section.append(top_item);
+  }
+
+  let grid = createGrid([[tldr_item,top_section]],"md",5);
+  grid.classList.add("my-5");
+  return grid;
+}
+
+function createHtmlInsights(data) {
+  let insights_section = document.createElement("div");
+
+  let groups = data.groups;
+  for (let s = 0; s < groups.length; s++) {
+    let group_section = createElement("","div","my-5");
+    let group_id = "group_" + s;
+    let group = groups[s];
+
+    let group_header = createElement(group.name,"h3","my-5");
+    let group_header_grid = createGrid([[group_header]],"md",10);
+    group_section.append(group_header_grid);
+
+    let group_insights = getInsightsByGroup(data, group.name);
+    for (let i = 0; i < group_insights.length; i++) {
+      let insight = group_insights[i];
+      addNewKeys(insight);
+
+      let primary_insight_item = getLabeledTextInputItem(group_id + "_primary_insight_" + i,"INSIGHT" + "_" + (i + 1),insight.primary_insight); 
+      primary_insight_item.classList.add("insight");
+
+      let insight_grid = createGrid([[primary_insight_item]],"md",10);
+      let metadata_grid = getInsightMetaDataGrid(group_id,insight,i);
+      group_section.append(insight_grid,metadata_grid);
+    }
+    insights_section.append(group_section);
+  }
+  return insights_section;
+}
+
+function getInsightMetaDataGrid(group_id,insight,i) {
+  let insight_details = getLabeledTextInputItem(group_id + "_details_" + i,"insight_description",insight.details); 
+  let quote = getLabeledTextInputItem(group_id + "_quote_" + i,"quote",insight.quote); 
+  let recommendation = getLabeledTextInputItem(group_id + "_recommendation_" + i,"recommendation",insight.recommendation); 
+  let layout_and_image_section = getLayoutAndImageSection(group_id,insight.images,i);
+
+  let metadata_grid = createGrid([[insight_details,quote],[recommendation,layout_and_image_section]],"md",5);
+
+  return metadata_grid;
+}
+
+function getLayoutAndImageSection(group_id,images,i) {
+  // TODO [Content-Aware Layout Selection]: layout dropdown not connected to output logic.
+  // TODO [Add Image Description to UI Form]: image description field missing from UI.
+
+  let layout_and_image_section =  document.createElement("div");
+
+  let layout = createHorizontalLabeledSelectLayoutGrid(group_id + "_layout_" + i,"layout",{"label": 4,"input": 8});
+  let image_1_url = createHorizontalLabeledTextInputGrid(group_id + "_images_url_0_" + i,"image_1_url",images[0].url,{"label": 4,"input": 8});
+  let image_2_url = createHorizontalLabeledTextInputGrid(group_id + "_images_url_1_" + i,"image_2_url",images[1].url,{"label": 4,"input": 8});
+
+  layout_and_image_section.append(layout,image_1_url,image_2_url);
+  return layout_and_image_section;
+}
+
+function commitInsightsData(data) {
+  let insights_button = document.getElementById("insights_button");
+  insights_button.addEventListener("click", (event) => {
+    event.preventDefault();
+    hideAnalysisResultsForm();
+    startLoading();
+
+    commitSummary(data.overview.summary);
+    commitInsights(data);
+
+    createEgyptAIExports(data);
+  });
+}
+
+function createEgyptAIExports(data) {
+  formatForReport(data);
+
+  google.script.run.withSuccessHandler(endShow).createExports(data);
+}
+
+function endShow(export_content) {
+  let folder_id = export_content.folder_id;
+  let spreadsheet_id = export_content.spreadsheet_id;
+
+  // Base URL for the HTML Report web app — append spreadsheet_id and folder_id as query params.
+  let html_report_app_url = "https://script.google.com/macros/s/AKfycbzj62U5FKWv9Py1kgf4QsITEU-TCfdlCs9QJMUyugzV/exec";
+  let folder_url = "https://drive.google.com/drive/folders/" + folder_id;
+
+  let egypt_ai_folder_url = document.getElementById("egypt_ai_folder_url");
+  egypt_ai_folder_url.href = folder_url;
+
+  html_report_app_url += "?spreadsheet_id=" + spreadsheet_id + "&folder_id=" + folder_id; 
+  let html_report_url = document.getElementById("html_report_url");
+  html_report_url.href = html_report_app_url;
+
+  stopLoading();
+  showEgyptAIFolder();
+}
+</script>

@@ -1,0 +1,134 @@
+<!-- App/index.html -->
+
+<!DOCTYPE html>
+<html>
+	<head> 
+		<title>CHaiN</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0"> <!--for responsive web design-->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-4Q6Gf2aSP4eDXB8Miphtr37CMZZQ5oXLH2yaXMJ2w8e2ZtHTl7GptT4jmndRuHDT" crossorigin="anonymous">
+		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" defer>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.2/jquery.min.js" defer></script> <!--for animations-->
+	</head>
+  <body>
+    <div class="page-wrapper d-flex flex-column min-vh-100"> <!-- take up at least the full height of the viewport.-->
+
+      <div ID = "program_name" class = "animate__animated container my-5">
+        <h1> Egypt AI</h1>
+      </div>
+
+    <div class="flex-grow-1 d-flex justify-content-center align-items-center"> <!-- Expands to fill remaining height, centers content -->
+      <div id="loading" class="d-flex d-none">
+        <img id="loading_giff" src="https://lh3.googleusercontent.com/d/10To2chWv_igIwR_tbkvAmIon7kbwUyIO" alt="Loading..."    class="smaller-image">
+      </div>
+
+      <div ID = "program_function" class = "animate__animated container full-page">
+        <!-- Radio values must match the file_type strings expected by getFilesByType() in Shared Utilities/read_data.gs -->
+        <form ID = "program_function_form">
+          <div class="row justify-content-center">
+             <div class="col-md-8">
+              <h4>Select a function.</h4>
+            </div>
+          </div>
+          <div class="row justify-content-center my-3">
+            <div class="col-md-8">
+              <input type="radio" id="function1" name="function-options" class= "me-2" value = "analyze session transcripts">
+              <label for="function1" class = "function-option-labels">Create a research report using a folder of <strong>session transcripts</strong>.</label>
+            </div>
+          </div>
+  
+          <div class="row justify-content-center my-3">
+            <div class="col-md-8">
+              <input type="radio" id="function2" name="function-options" class= "me-2" value = "analyze findings">
+              <label for="function2" class = "function-option-labels">Create a research report using a folder of <strong>research findings</strong>.</label>
+            </div>
+          </div>
+
+          <div class="row justify-content-center my-3">
+            <div class="col-md-8">
+              <input type="radio" id="function3" name="function-options" class= "me-2" value = "analyze data visualizations">
+              <label for="function3" class = "function-option-labels">Create a research report using a folder of <strong>data visualizations</strong>.</label>
+            </div>
+          </div> 
+
+          <div class="row justify-content-center my-3">
+            <div class="col-md-8">
+              <input type="radio" id="function4" name="function-options" class= "me-2" value = "create from spreadsheet">
+              <label for="function4" class = "function-option-labels">Create a research report using an <strong>Egypt AI-formatted spreadsheet</strong>.</label>
+            </div>
+          </div>
+        </form>
+
+        <div class="row justify-content-center my-5">
+          <div class="col-md-8">
+            <button ID = "function_button" class = "animate__animated btn btn-primary">SUBMIT</button>
+          </div>
+        </div>
+      </div>
+
+      <div ID = "input_files" class = "animate__animated container full-page d-none">
+        <form ID = "input_files_form" autocomplete="on">
+          <div ID = "report_template" class="row justify-content-center my-3">
+            <div class="col-md-8">
+              <label for="report_template_url" class = "header-label">Report Template URL</label>
+              <input type="text" id="report_template_url" value = "https://docs.google.com/presentation/d/157OOsYdG-SuYRM1p9-7IZbfamc_N8CdyfDB6nxaohvs/edit?usp=drive_link">
+            </div>
+          </div>
+          <div  ID = "research_plan" class="row justify-content-center my-3 d-none">
+            <div class="col-md-8">
+              <label for="research_plan_url" class = "header-label">Research Plan URL</label>
+              <input type="text" id="research_plan_url">
+            </div>
+          </div>
+          <div ID = "data_folder" class="row justify-content-center my-3 d-none">
+            <div class="col-md-8">
+              <label ID = "data_folder_label" for="data_folder_url" class = "header-label">Folder URL</label>
+              <input type="text" id="data_folder_url">
+            </div>
+          </div>
+          <div ID = "api" class="row justify-content-center my-3 d-none">
+            <div class="col-md-8">
+              <label for="api_key" class = "header-label">Gemini API Key</label>
+              <input type="text" id="api_key">
+            </div>
+          </div>
+          <div ID = "egypt_ai_spreadsheet" class="row justify-content-center my-3 d-none">
+            <div class="col-md-8">
+              <label for="egypt_ai_spreadsheet_url" class = "header-label">Egypt AI Spreadsheet URL</label>
+              <input type="text" id="egypt_ai_spreadsheet_url">
+            </div>
+          </div>
+        </form>
+        <div class="row justify-content-center my-5">
+          <div class="col-md-8">
+            <button  ID = "input_files_button" class = "animate__animated btn btn-dark w-100" form="input_files_form">SUBMIT</button>
+          </div>
+        </div>
+      </div>
+
+      <div ID = "overview" class = "animate__animated container full-page d-none">
+        <form ID = "overview_form"></form>
+      </div>
+      <div ID = "analysis_results" class = "animate__animated container full-page d-none">
+        <form ID = "insights_form"></form>
+      </div> 
+      <div ID ="egypt_ai_folder" class = "animate__animated container full-page d-none">
+        <a ID ="egypt_ai_folder_url" class = "animate__animated btn btn-success btn-lg" target="_blank">Egypt AI Folder</a>
+        <a ID="html_report_url" class="animate__animated btn btn-primary btn-lg" target="_blank">HTML Report</a>
+      </div>
+
+    </div>
+    </div>
+
+  <!-- Apps Script template syntax: includes the content of each named HTML file -->
+
+    <?!= include('collect_create') ?>
+    <?!= include('create_elements') ?>
+    <?!= include('utilities') ?>
+    <?!= include('navigate') ?>
+    <?!= include('stylesheet') ?>
+
+  </body>
+</html>

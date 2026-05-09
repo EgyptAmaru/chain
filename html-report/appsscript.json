@@ -1,0 +1,19 @@
+{
+  "timeZone": "America/Los_Angeles",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "dependencies": {
+    "libraries": [
+      {
+        "userSymbol": "SharedUtilities",
+        "libraryId": "1amZSuAUk2n9b5Wvny62yhOLWaFOdYcavU0tO0N4tXP3rXTIpGjI_HZTT",
+        "version": "0",
+        "developmentMode": true
+      }
+    ]
+  },
+  "webapp": {
+    "executeAs": "USER_DEPLOYING",
+    "access": "MYSELF"
+  }
+}

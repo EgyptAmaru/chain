@@ -1,0 +1,65 @@
+<!-- App/navigate.html -->
+<script>
+function startLoading() {
+  const loading = document.getElementById('loading');
+  loading.classList.remove('d-none');
+}
+
+function stopLoading() {
+  const loading = document.getElementById('loading');
+  loading.classList.add('d-none');
+}
+
+function hideFunctionForm() {
+  const input_files_form = document.getElementById('program_function');
+  input_files_form.classList.add('d-none');
+}
+
+function showSpreadsheetInputField() {
+  const egypt_ai_spreadsheet = document.getElementById("egypt_ai_spreadsheet");
+  egypt_ai_spreadsheet.classList.remove('d-none'); 
+}
+
+function showAnalysisInputFields() {
+  const data_folder = document.getElementById("data_folder");
+  const research_plan =  document.getElementById("research_plan");
+
+  data_folder.classList.remove('d-none');
+  research_plan.classList.remove('d-none');
+}
+
+function showInputFilesForm() {
+  const input_files_form = document.getElementById('input_files');
+  input_files_form.classList.remove('d-none');
+}
+
+function hideInputFilesForm() {
+  const input_files_form = document.getElementById('input_files');
+  input_files_form.classList.add('d-none');
+}
+
+function showOverviewForm() {
+  const overview_form = document.getElementById('overview');
+  overview_form.classList.remove('d-none');
+}
+
+function hideOverviewForm() {
+  const overview_form = document.getElementById('overview');
+  overview_form.classList.add('d-none');
+}
+
+function showAnalysisResultsForm() {
+  const analysis_results_form = document.getElementById("analysis_results");
+  analysis_results_form.classList.remove('d-none');
+}
+
+function hideAnalysisResultsForm() {
+  const analysis_results_form = document.getElementById("analysis_results");
+  analysis_results_form.classList.add('d-none');
+}
+
+function showEgyptAIFolder() {
+  const egypt_ai_folder = document.getElementById('egypt_ai_folder');
+  egypt_ai_folder.classList.remove('d-none');
+}
+</script>

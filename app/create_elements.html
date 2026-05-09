@@ -1,0 +1,166 @@
+<!-- App/create_elements.html -->
+<script>
+function getLabeledTextInputItem(id,label,result) {
+  let label_element = getLabelElement(id,label);
+  let input_element= getTextInputElement(id,result);
+  
+  let item = document.createElement("div");
+  item.append(label_element,input_element);
+
+  return item;
+}
+
+function createHorizontalLabeledTextInputGrid(key,label,value,widths) {
+  let wrapper = document.createElement("div");
+  let row = createGridRow();
+
+  let label_element = getLabelElement(key,label);
+  let input_element= getTextInputElement(key,value);
+
+  let label_column = createGridColumn("md",widths.label,label_element);
+  let input_column = createGridColumn("md",widths.input,input_element);
+
+  label_element.classList.add("horizontal-label");
+  input_element.classList.add("horizontal-input"); 
+  wrapper.classList.add("my-4");
+
+  row.append(label_column,input_column);
+  wrapper.append(row);
+
+  return wrapper;
+}
+
+function createHorizontalLabeledSelectLayoutGrid(key,label,widths) {
+  let wrapper = document.createElement("div");
+  let row = createGridRow();
+
+  let label_element = getLabelElement(key,label);
+  let layout_element= getInsightLayoutElement(key);
+
+  let label_column = createGridColumn("md",widths.label,label_element);
+  let layout_column = createGridColumn("md",widths.input,layout_element);
+
+  label_element.classList.add("horizontal-label"); 
+  layout_element.classList.add("horizontal-input"); 
+  wrapper.classList.add("my-4");
+
+  row.append(label_column,layout_column);
+  wrapper.append(row);
+
+  return wrapper;
+}
+
+function createGrid(content,breakpoint,column_size) {
+  let grid = document.createElement("div");
+
+  for (let i = 0; i < content.length; i++) { 
+    let row = createGridRow();
+    row.classList.add("my-5");
+
+    let row_columns = content[i];
+    for (let j = 0; j < row_columns.length; j++) {
+      let column = createGridColumn(breakpoint,column_size,row_columns[j])
+      row.append(column);
+    }
+    grid.append(row);
+  }
+
+  return grid;
+}
+
+function createGridRow(justify_content="justify-content-center") {
+  let row = document.createElement("div");
+  row.classList.add("row", justify_content);
+
+  return row
+}
+
+function createGridColumn(breakpoint,column_size,column_content) {
+  let column = document.createElement("div");
+  column.classList.add("col-" + breakpoint + "-" + column_size);
+  column.append(column_content);
+
+  return column;
+}
+function getLabelElement(id,label) {
+  let label_element = document.createElement('label');
+  label_element.htmlFor = id;
+  label_element.textContent = prettifyLabel(label,'_');
+  label_element.classList.add("header-label");
+
+  return label_element;
+}
+
+/**
+ * Creates a textarea for multiline or long content, an input element for short single-line content.
+ * URL fields always use input regardless of length to preserve the full URL on one line.
+ * 105-character threshold aligns with typical single-line display width.
+ */
+
+function getTextInputElement(id,result) { //create a "textarea" or "input" element based on the result value
+  let input_element = "";
+
+  let hasNewLine = /\n/.test(result);
+  let isLong = result.length > 105;
+  let isNotURL = !id.toLowerCase().includes("url");
+
+  if (hasNewLine || (isLong && isNotURL)) {
+    input_element =  document.createElement('textarea');
+  }
+  else {
+    input_element = document.createElement('input');
+    input_element.type = "text";
+  }
+  input_element.id = id;
+  input_element.value = result;
+  return input_element;
+}
+
+function getInsightLayoutElement(id) {
+  let insight_layout_element = document.createElement('select');
+
+  // Layout options are hardcoded. Values must match layout IDs used in the Slides Report template.
+  // TODO [Content-Aware Layout Selection]: replace dropdown with automatic selection based on insight content.
+  const options = [
+    { value: 'Layout 1', text: 'Layout 1' },
+    { value: 'Layout 2', text: 'Layout 2' },
+    { value: 'Layout 3', text: 'Layout 3' },
+    { value: 'Layout 4', text: 'Layout 4' },
+    { value: 'Layout 5', text: 'Layout 5' },
+    { value: 'Layout 6', text: 'Layout 6' }
+  ];
+
+  options.forEach(option => {
+    let option_element = document.createElement('option');
+
+    option_element.value = option.value;
+    option_element.text = option.text;
+    insight_layout_element.appendChild(option_element);
+  });
+  let first_option = insight_layout_element.options[0];
+  first_option.selected = true;
+  insight_layout_element.id = id;
+
+  return insight_layout_element;
+}
+
+function createSubmitButton(id) {
+  let button = document.createElement("button");
+  button.id = id;
+  button.textContent = "SUBMIT";
+  button.classList.add("btn","btn-dark","w-100");
+
+  return button;
+}
+
+function createElement(text,type,class_to_add =false) {
+  let element = document.createElement(type);
+  element.textContent = text;
+
+  if(class_to_add) {
+    element.classList.add(class_to_add); 
+  }
+
+  return element;
+}
+</script>

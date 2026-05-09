@@ -1,0 +1,31 @@
+{
+  "timeZone": "America/Los_Angeles",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "dependencies": {
+    "libraries": [
+      {
+        "userSymbol": "SharedUtilities",
+        "libraryId": "1amZSuAUk2n9b5Wvny62yhOLWaFOdYcavU0tO0N4tXP3rXTIpGjI_HZTT",
+        "version": "0",
+        "developmentMode": true
+      },
+      {
+        "userSymbol": "SlidesReport",
+        "libraryId": "1bMAnH-8t7p4Oxcx88YbSJW_-88CxNaKutR2RQqAP_5pncmkMaP22Zmru",
+        "version": "0",
+        "developmentMode": true
+      },
+      {
+        "userSymbol": "Gemini",
+        "libraryId": "1neKGOgGQsnqj3OtrYsoNMFTACasbr4Cy2LYnYSV2j6odhobH4mmLtu4P",
+        "version": "0",
+        "developmentMode": true
+      }
+    ]
+  },
+  "webapp": {
+    "executeAs": "USER_DEPLOYING",
+    "access": "MYSELF"
+  }
+}

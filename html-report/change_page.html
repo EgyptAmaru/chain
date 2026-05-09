@@ -1,0 +1,275 @@
+<!-- HTML Report/change_page.html -->
+
+<script ID = "change_page"> // ID referenced in export — do not rename without updating the export logic
+
+/**
+ * Navigates the report by one step. addend: -1 for back, 1 for forward, 0 to refresh state without moving.
+ * update_history defaults to true. Pass false when triggered by browser back/forward to prevent duplicate history entries.
+ */
+
+function changePage(addend, update_history = true) {
+  let sections = getSections();
+  let within_bounds = checkBounds(addend,sections);
+  manageNavButtons(addend,sections);
+
+  if (within_bounds) {
+    current_index += addend; //to track if user clicked back of forward (on browser) or previous or next (on page)
+    hideThings(sections);
+    let new_sections = updateIndices(addend,sections);
+    showThings(new_sections);
+    updateHistoryState(update_history);
+  }
+}
+
+/**
+ * Updates navigation state variables based on direction and current position.
+ * Recursive calls with addend=0 resolve transitional states after a section boundary is crossed,
+ * ensuring state variables are consistent before showThings() runs.
+ */
+
+function updateIndices(addend,sections) {
+  let nav = getNavigationData(addend);
+
+  if (sections.overview) {    
+    let stay_in_overview = nav.next.room < overview_rooms.length && nav.next.room >= 0;
+    let go_to_group_intro = nav.next.room >= overview_rooms.length;
+
+    if (stay_in_overview) {
+      current_room += addend;
+      return sections;
+    }
+
+    else if (go_to_group_intro) {
+      current_section += addend;
+      current_room = 0;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections); //Go to group intro
+    } 
+  }
+
+  else if (sections.title || sections.quiz) {
+    let stay_in_group = nav.next.room < group_rooms.length && nav.next.room >=0;
+    let stay_in_group_intro = stay_in_group && group_rooms[nav.next.room] != "group_insights";
+    let go_to_group_insights = stay_in_group && group_rooms[nav.next.room] == "group_insights";
+    let go_to_previous_group_insights = !stay_in_group && nav.next.room < 0 && nav.next.group >= 0;
+    let go_to_overview = !stay_in_group && nav.next.room < 0 && nav.next.group < 0;
+
+    if (stay_in_group_intro) {
+      current_room += addend;
+      return sections;
+    }
+    else if(go_to_group_insights) {//Go to group insights
+      current_room += addend;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+    else if (go_to_previous_group_insights) { //Go to the previous group's insights
+      current_group += addend;
+      current_room = group_rooms.length - 1;
+      current_insight = number_of_insights_per_group[current_group] - 1;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+    else if (go_to_overview){ //Go to overview
+      current_section += addend;
+      current_group = 0;
+      current_room = overview_rooms.length - 1;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+  }
+
+  else if (sections.group_insights) {
+    let stay_in_group_insights = nav.next.insight < nav.number_of.insights && nav.next.insight >= 0;
+    let go_to_group_intro = nav.next.insight < 0;
+    let go_to_next_group_intro = nav.next.insight >= nav.number_of.insights && nav.next.group < nav.number_of.groups;
+    let go_to_the_end = isTheEndNext(addend,sections);
+
+    if (stay_in_group_insights) {
+      current_insight += addend;
+      return sections;
+    }
+    else if (go_to_group_intro) { // Go to current group's intro
+      current_room += addend;
+      current_insight = 0;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+    else if (go_to_next_group_intro) { //Go to next group's intro
+      current_group += addend;
+      current_room = 0;
+      current_insight = 0;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+    else if (go_to_the_end) { //Go to the end of the report
+      current_section += addend;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+  }
+
+  else if (sections.the_end) {
+    let stay_in_the_end = addend >= 0;
+    let go_to_previous_group_insights = addend < 0 && nav.next.group >= 0;
+
+    if (stay_in_the_end) {
+      return sections;
+    }
+    else if (go_to_previous_group_insights) {
+      current_section += addend;
+      let new_sections = getSections();
+      return updateIndices(0,new_sections);
+    }
+  }
+}
+
+/**
+ * Returns a sections object describing the current position in the report hierarchy.
+ * Used by changePage, hideThings, showThings, and manageNavButtons to branch on current state.
+ */
+
+function getSections() {
+  let report_section = report_sections[current_section];
+  let group_room = group_rooms[current_room];
+
+  let sections = {
+    overview: report_section == "overview",
+    title: report_section == "insights" && (group_room == "title"),
+    quiz: report_section == "insights" && (group_room == "quiz"),
+    group_insights: report_section == "insights" && (group_room == "group_insights"),
+    the_end: report_section == "the_end"
+  };
+  
+  return sections;
+}
+
+/**
+ * Hides the previous button on the first page and the next button on the last page or when the end is next.
+ */
+
+function manageNavButtons(addend,sections) {
+  let nav = getNavigationData(addend);
+  let end_is_next = isTheEndNext(addend,sections);
+
+  let disable_previous_button = sections.overview && nav.next.room <= 0;
+  let disable_next_button = end_is_next || sections.the_end && addend >= 0;//if the next page is the end or if we're there and staying
+
+  if (disable_previous_button) {
+    hidePreviousButton();
+  }
+  else {
+    showPreviousButton();
+  }
+  if (disable_next_button) {
+    hideNextButton();
+  }
+  else {
+    showNextButton();
+  }
+}
+
+function checkBounds(addend,sections) {
+  let nav = getNavigationData(addend);
+
+  let next_is_below_bounds = sections.overview && nav.next.room < 0;
+  let next_is_above_bounds = sections.the_end && addend >= 0;
+
+  if (next_is_below_bounds || next_is_above_bounds) {
+    return false;
+  }
+  else {
+    return true;
+  }
+}
+
+/**
+ * Returns pre-computed navigation values for the next step.
+ * Centralizes next-state calculations to avoid repeating addend arithmetic across functions.
+ */
+
+function getNavigationData(addend) {
+  let nav = {
+    number_of: { 
+      groups: number_of_insights_per_group.length,
+      insights: number_of_insights_per_group[current_group]
+    },
+    next: {
+      room: current_room + addend,
+      group: current_group + addend,
+      insight: current_insight + addend
+    }
+  }
+  return nav;
+}
+
+/**
+ * Returns true if advancing from the current position would move past the last insight in the last group.
+ */
+
+function isTheEndNext(addend, sections) {
+  let nav = getNavigationData(addend);
+
+  let in_last_group = report_sections[current_section] == "insights" && current_group == nav.number_of.groups - 1;
+  let next_insight_is_past_last = sections.group_insights && nav.next.insight >= nav.number_of.insights;
+  let end_is_next = in_last_group && next_insight_is_past_last;
+
+  return end_is_next;
+}
+
+function hideThings(sections) {
+  if (sections.overview) {
+    hideOverview();
+    hideOverviewRoom();
+  }
+  else if (sections.title) {
+    hideInsights();
+    hideGroup();
+    hideGroupRoom();
+  }
+  else if (sections.quiz) {
+    hideInsights();
+    hideGroup();
+    hideGroupRoom();
+    hideQuizAnswer();
+  }
+  else if (sections.group_insights) {
+    hideInsights();
+    hideGroup();
+    hideGroupRoom();
+    hideGroupInsight(); 
+  }
+  else if (sections.the_end) {
+    hideTheEnd();
+    hideThankYou();
+  }
+}
+
+function showThings(sections) {
+  if (sections.overview) {
+    showOverview();
+    showOverviewRoom();
+  }
+  else if (sections.title) {
+    showInsights();
+    showGroup();
+    showGroupRoom();
+  }
+  else if (sections.quiz) {
+    showInsights();
+    showGroup();
+    showGroupRoom();
+    showQuizForm();
+  }
+  else if (sections.group_insights) {
+    showInsights();
+    showGroup();
+    showGroupRoom();
+    showGroupInsight();
+  }
+  else if (sections.the_end) {
+    showTheEnd();
+    showThankYou();
+  }
+}
+</script>

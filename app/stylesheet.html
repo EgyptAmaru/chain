@@ -1,0 +1,79 @@
+<!-- App/stylesheet.html -->
+
+<style>
+/* TODO [CSS Design Tokens]: replace hardcoded hex values (#474747, #4ba4ad) and font strings with CSS custom properties */
+
+body {
+  font-size: 18px;
+  font-family: "Libre Franklin",sans-serif;
+  text-align: left;
+}
+
+.header-label {
+  font-size: 1.25rem; /* equivalent to Bootstrap's fs-5 */
+  padding-bottom: 10px;
+}
+
+.tldr-item textarea {
+  height: 250px;
+}
+
+.insight label {
+  color: #474747;
+  font-weight: bold;
+}
+
+.insight textarea {
+  font-size: 1.25rem;
+}
+
+textarea {
+  width: 100%;
+}
+
+input[type="text"], select{
+  width: 100%;
+  height: 30px;
+}
+
+#egypt_ai_folder {
+  text-align: center;
+}
+
+h2 {
+  text-align: center;
+  color: #4ba4ad;
+}
+
+h2,h4,button,textarea,input[type="radio"],.header-label,.function-option-labels,#egypt_ai_folder,#input_files {
+ animation: fadeIn;
+ animation-duration: 1s; 
+}
+
+.horizontal-input {
+  animation: fadeInRight;
+  animation-duration: 1s;
+}
+
+#loading {
+  animation: flipInX;
+  animation-duration: 1s; 
+}
+
+#program_name {
+  color: #474747;
+  text-align: center;
+  animation: fadeInDown;
+  animation-duration: 0.6s;
+}
+
+.full-page {
+  padding-bottom: 60px;
+}
+
+.smaller-image {
+  max-width: 350px; 
+  height: auto; 
+}
+
+</style>

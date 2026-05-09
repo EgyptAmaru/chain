@@ -1,0 +1,57 @@
+<!-- HTML Report/index.html -->
+
+<!DOCTYPE html>
+<html>
+	<head> 
+		<title>HTML Report</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0"> <!--for responsive web design-->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-4Q6Gf2aSP4eDXB8Miphtr37CMZZQ5oXLH2yaXMJ2w8e2ZtHTl7GptT4jmndRuHDT" crossorigin="anonymous">
+		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" defer>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.2/jquery.min.js" defer></script> <!--for animations-->
+	</head>
+
+	<body>
+    <div ID = "html_report_program" class = "animate__animated container full-page">
+      <div class="row justify-content-center">
+			  <div class="col-md-8">
+          <h1 ID= "program_name" class = "mb-5">HTML Report</h1>
+          <form ID = "input_files">
+            <label ID ="file_1_label" class = "fs-5"for="file1">Data Spreadsheet</label>
+            <input type="text" ID="file1">
+          </form>
+          <button class = "animate__animated btn btn-primary my-4" onClick= 'javascript:getData()'>SUBMIT</button>
+        </div>
+      </div>
+    </div>
+
+		<div ID= "overview" style= "display: none" class= "animate__animated"></div>
+		<div ID = 'insights' style= "display: none"></div> 
+    <div ID = 'the_end' style= "display: none"></div> 
+    <div ID = "nav_buttons">
+			<button ID = 'PreviousButton' style= "display: none" class = "animate__animated navigation" onClick='javascript:changePage(-1)'> << Previous </button> 
+
+      <button ID = 'NextButton' style= "display: none" class = "animate__animated navigation" onClick='javascript:changePage(1)'> Next >> </button>
+		</div> 
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/js/bootstrap.bundle.min.js" integrity="sha384-j1CDi7MgGQ12Z7Qab0qlWQ/Qqz24Gc6BM0thvEMVjHnfYGF0rmFCozFSxQBxwHKO" crossorigin="anonymous"></script>
+
+    <!-- URL params injected by doGet(e). Used by init() to trigger automatic report generation when launched from Egypt AI. Empty strings when accessed standalone. -->
+    <script>
+      var url_params = {
+        spreadsheet_id: '<?= spreadsheet_id ?>',
+        folder_id: '<?= folder_id ?>'
+      };
+    </script>
+
+    <!-- Apps Script template syntax: includes the content of each named HTML file -->
+    <?!= include('global') ?>
+    <?!= include('create') ?>
+    <?!= include('export') ?>
+    <?!= include('change_page') ?>
+    <?!= include('navigate') ?>
+    <?!= include('stylesheet') ?>
+	</body>
+</html>

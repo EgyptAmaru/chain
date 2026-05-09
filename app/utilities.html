@@ -1,0 +1,243 @@
+<!-- App/utilities.html -->
+<script>
+
+/**
+ * Transforms JSON data into HTML-displayable format for the review form.
+ * Arrays are joined to strings, null values set to empty string.
+ * Inverse of formatForReport — formatForReport reconstructs the data object from form values.
+ */
+
+function formatForHtml(results) {
+  let spacing = getSpacing();
+
+  for (const key in results) {
+    let result = results[key];
+
+    if (Array.isArray(result)){
+      if(spacing.double_spaced.includes(key)) {
+        results[key] = result.join('\n\n');
+      }
+      else if (spacing.single_spaced.includes(key))  {
+        results[key] = result.join('\n');
+      }
+      else if (key == "image_urls")  { // topic.image_urls is stored as an array but displayed as a single URL in the form
+        results[key] = result[0];
+      }
+    }
+
+    if (!result) { // falsy check: sets null, undefined, and empty values to empty string
+      results[key] = "";
+    }
+  }
+}
+
+/**
+ * Reconstructs the pipeline data object from review form values before export generation.
+ * Inverse of formatForHtml — reverses array joins and restores fields not captured by the form.
+ */
+
+function formatForReport(data) {
+  const research_plan_url = document.getElementById('research_plan_url');
+  const report_template_url = document.getElementById('report_template_url');
+  let project_details = data.overview.project_details;
+
+  data.report_template_url = report_template_url.value;
+  data.overview.topic.image_urls = [data.overview.topic.image_urls];
+  project_details.research_plan_url = research_plan_url.value;
+  project_details.date = getDate();
+
+  project_details.research_questions = project_details.research_questions.split("\n\n"); //creates an array of strings
+}
+
+function commitOverview(overview) {
+  let keys_not_included = ["summary","research_plan_url","date"]; // These keys either have no corresponding form field or are set programmatically elsewhere.
+  for (const component_key of Object.keys(overview)) {
+    let component = overview[component_key];
+    for (const key of Object.keys(component)) {
+      let html_for_key_exists = !keys_not_included.includes(component_key) && !keys_not_included.includes(key);
+      if (html_for_key_exists) {
+        let id = component_key + "_" + key;
+        let input_element = document.getElementById(id);
+
+        try {
+          //Get the value retrieved using the keys in "overview"- continue if this fails, i.e. the structure is malformed.
+          overview[component_key][key] = input_element.value;
+        }
+        catch {
+          // TODO [Error Handling Cleanup]: silent failure if DOM element is missing or malformed.
+        }
+      }
+    }
+  }
+}
+
+function commitSummary(summary) {
+  for (const component_key of Object.keys(summary)) {
+    let component = summary[component_key];
+    for (const key of Object.keys(component)) {
+      let result = summary[component_key][key];
+
+      if (Array.isArray(result)){ //if this is the list of top insights or top recs
+        summary[component_key][key] = getListOfValues(result.length,component_key,key);
+      }
+      else {
+        let id = component_key + "_" + key;
+        let input_element = document.getElementById(id);
+        summary[component_key][key] = input_element.value;
+      }
+    }
+  }
+}
+
+function commitInsights(data) {
+  let groups = data.groups;
+  for (let s = 0; s < groups.length; s++) {
+    let group_id = "group_" + s;
+    let group = groups[s];
+
+    let group_insights = getInsightsByGroup(data, group.name);
+    for (let i = 0; i < group_insights.length; i++) {
+      let insight = group_insights[i];
+
+      for (const key of Object.keys(insight)) { // TODO [Add Image Description to UI Form]
+        if (key == "images"){
+          let images = insight[key];
+          for (let j = 0; j < images.length;j++) {
+            let id = group_id + "_" + key + "_" + "url" + "_" + j + "_" + i;
+            let input_element = document.getElementById(id);
+            insight[key][j].url = input_element.value;
+          }
+        }
+        else if (key != "group"){
+          let id = group_id + "_" + key + "_" + i;
+          let input_element = document.getElementById(id);
+          insight[key] = input_element.value;
+        }
+      }
+    }
+  }
+}
+
+function getListOfValues(length,component,key) {
+  let new_values = [];
+
+  for (let i = 0; i < length; i++) {
+    let id = component + "_" + key + "_" + i;
+    let input_element = document.getElementById(id);
+    new_values.push(input_element.value);
+  }
+  return new_values;
+}
+
+/**
+ * Returns spacing configuration for array fields in the review form.
+ * Keys must match schema field names. double_spaced fields are joined with \n\n, single_spaced with \n.
+ */
+
+function getSpacing() {
+  const spacing = {
+    "double_spaced": ["research_questions"],
+    "single_spaced": ["researchers","stakeholders"]
+  }
+
+  return spacing;
+}
+
+/**
+ * Initializes layout and images keys on an insight before the review form renders.
+ * Always adds exactly 2 image slots — this is why direct access to images[1] in getLayoutAndImageSection is safe.
+ */
+
+function addNewKeys(insight) {
+  insight.layout = "";
+  insight.images = [
+        {
+          url: "",
+          description: ""
+        },
+        {
+          url: "",
+          description: ""
+        }
+      ]
+}
+
+function getDate() {
+  let date = new Date();
+  date = date.toLocaleString("en-US",{month:"long",day:"numeric",year:"numeric"});
+  return date;
+}
+
+function updateDataFolderLabel(input_type) {
+  let data_folder_label = document.getElementById("data_folder_label");
+  data_folder_label.textContent = prettifyLabel(input_type," ") + " " + data_folder_label.textContent;
+}
+
+function prettifyLabel(label,delimiter) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  return label.split(delimiter).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+
+function getFileId(url) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  try {
+    let regex =/(d\/)(.+)(\/)/;
+    let id = regex.exec(url)[2];
+    return id;
+  }
+  catch(err) {
+    return null;
+  }
+}
+
+function getInsightsByGroup(data, groupName) {
+  // TODO [Deduplicate Shared Utilities]: duplicated across multiple projects.
+  return data.insights.filter(insight => insight.group === groupName);
+}
+
+function getSelectedFunction() {
+  let name = "function-options";
+  let function_selected = document.querySelector(`input[name="${name}"]:checked`);
+  return function_selected.value;
+}
+
+function fillMissingKeys(data, schema) {
+  // TODO [fillMissingKeys Refactor]: function currently handles both schema validation and data normalization. Split into separate functions.
+  // Note: schema type values are expected in uppercase ('OBJECT', 'ARRAY', 'STRING') — Gemini schema convention.
+  
+  const updatedData = data || {};
+  const schemaProperties = schema.properties;
+
+  for (const key of Object.keys(schemaProperties)) {
+    const schemaValue = schemaProperties[key];
+
+    if (!updatedData.hasOwnProperty(key) || typeof updatedData[key] === 'undefined') {
+      if (schemaValue.type === 'OBJECT') {
+        updatedData[key] = {};
+      } else if (schemaValue.type === 'ARRAY') {
+        updatedData[key] = [''];
+      } else if (schemaValue.type === 'STRING') {
+        updatedData[key] = '';
+      }
+    }
+
+    // Now that we've ensured the key exists, we can go deeper.
+    // If the schema key is an object, we recurse to check its children.
+    if (schemaValue.type === 'OBJECT') {
+      updatedData[key] = fillMissingKeys(updatedData[key], schemaValue);
+    }
+
+    else if (schemaValue.type === 'ARRAY' && Array.isArray(updatedData[key])) {
+      if (schemaValue.items.type === 'OBJECT') {
+        updatedData[key] = updatedData[key].map(item => fillMissingKeys(item, schemaValue.items));
+      }
+      else if (schemaValue.items.type === 'STRING') {
+        updatedData[key] = updatedData[key].map(item => (typeof item === 'undefined' ? '' : item));
+      }
+    }
+  }
+  return updatedData;
+}
+
+</script>

@@ -1,0 +1,114 @@
+<!-- HTML Report/export.html -->
+
+<script>
+function exportHtml() {
+  let head_html = getHeadHtml();
+  let report_html = getReportHtml();
+  let script_html = getScriptHtml();
+
+  let html = "<html>\n" + head_html + "	<body>\n" + report_html + script_html + "</body>\n</html>";
+  google.script.run.exportHtml(html, folder_id);
+}
+
+/**
+ * Removes an Apps Script runtime script tag injected into the head at serve time.
+ * This tag references google.script APIs unavailable in the exported static file.
+ */
+
+function getHeadHtml() { 
+  let html = format(document.head.outerHTML + "\n\n");
+  const regex = /<script\s+[^>]*?>\s*<\/script>\s*<script>window\.parent\.maeExportApis_\(\);<\/script>\s*/s;
+  html = html.replace(regex, '');
+  
+  return html;
+}
+
+function getReportHtml() {
+  let pieces = [...report_sections,"nav_buttons"];
+  let html = getHtml(pieces);
+  html = format(html);
+
+  return html;
+}
+
+function getScriptHtml() {
+  let pieces = ["global","change_page","navigate","stylesheet"];
+  let html = getHtml(pieces);
+
+  html = insertDefinitions(html,pieces[0]);
+  html = insertCall(html);
+
+  return html;
+}
+
+function getHtml(pieces) {
+  let html = "";
+
+  for (let i = 0; i < pieces.length; i++) {
+    let piece = pieces[i]; // piece values must match the IDs of DOM elements (e.g. "global", "nav_buttons").
+    let outerHtml = document.getElementById(piece).outerHTML;
+    html += outerHtml + "\n\n";
+  }
+
+  return html;
+}
+
+/**
+ * Injects number_of_insights_per_group and quiz_answer_per_group into the exported HTML.
+ * The exported file has no Apps Script runtime to recompute these values.
+ * They must be hardcoded at export time for quiz and navigation logic to work.
+ */
+
+function insertDefinitions(html,html_piece) {
+  const regex = new RegExp(`(<script[^>]*id\\s*=\\s*"${html_piece}"[^>]*>)`, "i"); //RegExp constructor allows us to build the regex string dynamically.
+
+  let values_1 = JSON.stringify(number_of_insights_per_group);
+  let definition_1 = "\n" + "var number_of_insights_per_group = " + values_1 + ";";
+  html = html.replace(regex, `$1${definition_1}`);
+
+  let values_2 = JSON.stringify(quiz_answer_per_group);
+  let definition_2 = "\n" + "var quiz_answer_per_group = " + values_2 + ";";
+  html = html.replace(regex, `$1${definition_2}`);
+
+  return html
+}
+
+/**
+ * Injects a getPath() call directly before the function definition in the exported HTML.
+ * The exported file cannot use google.script.run or init().
+ * getPath() must be called at script parse time to initialize navigation state in the standalone file.
+ */
+
+function insertCall(html) {
+  let call = "getPath();" + "\n";
+  
+  const regex = /(function\s+getPath\s*\(\))/;
+  html = html.replace(regex, `${call}$1`);
+
+  return html
+}
+
+/**
+ * Formats an HTML string with tab indentation by splitting on tag boundaries.
+ */
+
+function format(html) {
+  let tab = '\t';
+  let result = '';
+  let indent= '';
+
+  html.split(/>\s*</).forEach(function(element) {
+      if (element.match( /^\/\w/ )) {
+          indent = indent.substring(tab.length);
+      }
+
+      result += indent + '<' + element + '>\r\n';
+
+      if (element.match( /^<?\w[^>]*[^\/]$/ ) && !element.startsWith("input")  ) { 
+          indent += tab;              
+      }
+  });
+
+  return result.substring(1, result.length-3);
+}
+</script>

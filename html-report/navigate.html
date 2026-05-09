@@ -1,0 +1,358 @@
+<!-- HTML Report/navigate.html -->
+
+<script ID = "navigate"> // ID referenced in export — do not rename without updating the export logic
+// TODO [Navigation Partial Refactor]: consolidate into a single state object (state.index, state.section, etc.)
+
+var current_index = 0;
+var current_section = 0;
+var current_room = 0;
+var current_group = 0;
+var current_insight = 0;
+
+const previous_button = document.getElementById("PreviousButton");
+const next_button = document.getElementById("NextButton");
+
+/**
+ * Initializes navigation based on the current hosting context.
+ * Apps Script hosted: uses hash-based routing via google.script.url.
+ * Exported static file: uses window.location.pathname directly.
+ */
+
+function getPath() {
+  if (isAppsScript()) { //if the web page is being hosted on Apps Script
+    sendHash(startReport); //pull hash and then sent it to the startReport function
+  }
+  else {
+    let path = window.location.pathname;
+    startReport(path);
+  }
+}
+
+function startReport(path) {
+  parseUrlAndRestoreState(path);
+  activatePopState();
+  activateKeyBoard();
+  activateQuizButtons();
+  showPreviousButton();
+  showNextButton();
+  
+  changePage(0); // passing 0 triggers a history state update without changing the current page
+}
+
+/**
+ * Enables keyboard navigation. Left and Up arrows move back, Right and Down arrows move forward.
+ */
+
+function activateKeyBoard() {
+	document.addEventListener('keydown', (event) => { // change page when the indicated keys are pressed
+	  if (event.key === 'ArrowLeft' || event.key === "ArrowUp") {
+	    changePage(-1);
+	  } 
+	  else if (event.key === 'ArrowRight' || event.key === "ArrowDown") {
+	  	changePage(1);
+	  }
+	});
+}
+
+/**
+ * Listens for browser back/forward navigation and syncs page state accordingly.
+ */
+
+function activatePopState() {
+ window.addEventListener("popstate", (event) => {
+   if (event.state) {
+    let new_index = event.state.index;
+    if (new_index < current_index) {
+      changePage(-1,false);
+    }
+
+    else if (new_index > current_index) {
+      changePage(1,false);
+    }
+   }
+ });
+}
+
+function updateHistoryState(update_history) {
+  // update_history is false when triggered by browser back/forward (or refresh, or copied x pasted URL) — prevents duplicate history entries
+  if (update_history) {
+    const state = {
+      index: current_index,
+      section: current_section,
+      room: current_room,
+      group: current_group,
+      insight: current_insight,
+    };
+    const url = getPageUrl();
+    window.history.pushState(state, "",url);
+  }
+}
+
+/**
+ * Constructs a URL path from current navigation state.
+ * Inverse of parseUrlAndRestoreState().
+ */
+
+function getPageUrl() {
+  let section = report_sections[current_section];
+  let url = `/${section}`;
+
+  if (section == "overview") {
+    let room = overview_rooms[current_room];
+    url += `/${room}`;
+  }
+
+  else if (section == "insights") {
+    let group_id = 'group_' + current_group;
+    let room = group_rooms[current_room];
+
+    url += `/${group_id}/${room}`;
+
+    if (room == "group_insights") {
+      let insight_id = "insight_" + current_insight;
+      url += `/${insight_id}`;
+    }
+  }
+  return url;
+}
+
+/**
+ * Parses a URL path and restores navigation state variables to match.
+ * URL structure mirrors the section/group/room/insight hierarchy built by getPageUrl().
+ */
+
+function parseUrlAndRestoreState(path) {
+  const overviewRegex = /^\/overview\/(opening|topic|study_design|insights_tldr)$/;
+  const insightsRegex = /^\/insights\/group_(\d+)\/(title|quiz|group_insights)(\/insight_(\d+))?$/;
+  const endRegex = /^\/the_end$/;
+
+  const overviewMatch = path.match(overviewRegex);
+  const insightsMatch = path.match(insightsRegex);
+  const endMatch = path.match(endRegex);
+
+  if (overviewMatch) {
+    current_section = 0;
+    current_room = overview_rooms.indexOf(overviewMatch[1]);
+  }
+  else if (insightsMatch) {
+    current_section = 1;
+    current_group = parseInt(insightsMatch[1]);
+    current_room = group_rooms.indexOf(insightsMatch[2]);
+    if (insightsMatch[4]) {
+        current_insight = parseInt(insightsMatch[4]);
+    }
+  }
+  else if (endMatch) {
+    current_section = 2;
+  }
+  else { //Handle invalid URL or root URL
+    current_section = 0;
+    current_room = 0;
+    current_group = 0;
+    current_insight = 0;
+  }
+}
+
+/**
+ * Retrieves the URL hash via the Apps Script URL API and passes it to a callback.
+ * Used in Apps Script hosted context where window.location is not directly accessible.
+ */
+
+function sendHash(functionForHash) {
+  google.script.url.getLocation(function(location) {
+    functionForHash(location.hash);
+  });
+}
+
+function activateQuizButtons() {
+  let number_of_groups = number_of_insights_per_group.length;
+
+  for (let i = 0; i < number_of_groups; i++) {
+    let button_id = "group_" + i + "_button";
+    let button = document.getElementById(button_id);
+
+    if (button != null) {
+      addQuizButtonListener(button,i);
+    }
+  }
+}
+
+function addQuizButtonListener(button,i) {
+  let group_id = "group_" + i;
+  let form = document.getElementById(group_id + "_form");
+  let answer = quiz_answer_per_group[i];
+
+  button.addEventListener('click',(event) => {
+    event.preventDefault();
+    hideForm(form);
+    let name = group_id + "_quiz_options";
+    let selection_made = document.querySelector(`input[name="${name}"]:checked`);
+
+    let prefix = "";
+    if (selection_made) {
+      if (selection_made.value == answer) {
+        prefix += "Correct! The answer is ";
+      }
+      else {
+        prefix += "Not quite. The answer is ";
+      }
+    }
+    else {
+      prefix += "The answer is "
+    }
+    let message = prefix + answer;
+    showQuizAnswer(group_id,message);
+  });
+}
+
+/**
+ * Returns true when running in the Apps Script web app context.
+ * Returns false in the exported static HTML file where google.script APIs are unavailable.
+ */
+
+function isAppsScript() {
+  return typeof google !== 'undefined' && typeof google.script !== 'undefined';
+}
+
+function hideOverview() {
+  overview.style.display = "none";
+}
+
+function showOverview() {
+  overview.style.display = "block";
+}
+
+function hideOverviewRoom() {
+  let overview_room = document.getElementById(overview_rooms[current_room]);
+  overview_room.style.display = "none";
+}
+
+function showOverviewRoom() {
+  let overview_room = document.getElementById(overview_rooms[current_room]);
+  overview_room.style.display = "block";
+}
+
+function hideInsights() {
+  insights.style.display = "none";
+}
+
+function showInsights() {
+  insights.style.display = "block";
+}
+
+function hideGroup() {
+  let group_id = 'group_' + current_group;
+  let group = document.getElementById(group_id);
+  group.style.display = "none";
+}
+
+function showGroup() {
+  let group_id = 'group_' + current_group;
+  let group = document.getElementById(group_id);
+  group.style.display = "block";
+}
+
+function hideGroupRoom() {
+  let group_id = 'group_' + current_group;
+  let room_id = group_id + "_" + group_rooms[current_room];
+  let group_room = document.getElementById(room_id);
+  group_room.style.display = "none";
+}
+
+function showGroupRoom() {
+  let group_id = 'group_' + current_group;
+  let room_id = group_id + "_" + group_rooms[current_room];
+  let group_room = document.getElementById(room_id);
+  group_room.style.display = "block";
+}
+
+function hideGroupInsight() {
+  let group_id = 'group_' + current_group;
+  let insight_id = group_id + "_insight_" + current_insight;
+  let group_insight = document.getElementById(insight_id);
+  group_insight.style.display = "none";
+}
+
+function showGroupInsight() {
+  let group_id = 'group_' + current_group;
+
+  let insight_id = group_id + "_insight_" + current_insight;
+  let group_insight = document.getElementById(insight_id);
+  group_insight.style.display = "block";
+}
+
+function showPreviousButton() {
+  previous_button.style.display = "block";
+}
+
+function hidePreviousButton() {
+  previous_button.style.display = "none";
+}
+
+function showNextButton() {
+  next_button.style.display = "block";
+}
+
+function hideNextButton() {
+  next_button.style.display = "none";
+}
+
+function hideForm(form) {
+  form.style.display = "none";
+}
+
+function showForm(form) {
+  form.style.display = "block";
+}
+
+function showQuizAnswer(group_id,message) {
+  let answer_section_wrapper = document.getElementById(group_id + "_answer_wrapper");
+  let answer_section = document.getElementById(group_id + "_answer");
+
+  answer_section.textContent = message;
+  answer_section_wrapper.classList.remove('d-none');
+  answer_section.style.display = "block";
+}
+
+function hideQuizAnswer() {
+  let group_id = "group_" + current_group;
+  let answer_section_wrapper = document.getElementById(group_id + "_answer_wrapper");
+  let answer_section = document.getElementById(group_id + "_answer");
+
+  answer_section_wrapper.classList.add('d-none');
+  answer_section.style.display = "none";
+}
+
+function showQuizForm() {
+  let group_id = "group_" + current_group;
+  let form = document.getElementById(group_id + "_form");  
+  showForm(form);
+}
+
+function showTheEnd() {
+  let the_end = document.getElementById("the_end");
+  the_end.style.display = "block";
+}
+
+function hideTheEnd() {
+  let the_end = document.getElementById("the_end");
+  the_end.style.display = "none";
+}
+
+function showThankYou() {
+  let thank_you_wrapper = document.getElementById("thank_you_wrapper");
+  let thank_you = document.getElementById("thank_you");
+
+  thank_you_wrapper.classList.remove('d-none');
+  thank_you.style.display = "block";
+}
+
+function hideThankYou() {
+  let thank_you_wrapper = document.getElementById("thank_you_wrapper");
+  let thank_you = document.getElementById("thank_you");
+
+  thank_you_wrapper.classList.add('d-none');
+  thank_you.style.display = "none";
+}
+
+</script>
