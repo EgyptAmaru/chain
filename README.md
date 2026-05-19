@@ -102,3 +102,51 @@ The HTML report was scoped to include animated transitions and quizzes, features
 CHaiN is implemented as a Single Page Application with an HTML form interface, reducing dependency on Google's ecosystem and increasing portability. The Bootstrap framework defines the layout, providing a responsive grid that works across device types without ongoing upkeep.
 
 The codebase is organized into a family of Apps Script files. This makes code reusable and debugging and iteration easier, especially as CHaiN expands.
+
+
+## Setup
+
+### Running CHaiN
+
+**Prerequisites**
+
+- Gemini API key
+- Research plan (Google Doc URL)
+- One of the following data inputs:
+  - Google Drive folder containing session transcripts, research findings, or data visualizations
+  - CHaiN-formatted Google Sheet
+- Slides report template URL (optional — a default template is pre-populated in the interface)
+
+### Deploying Your Own Instance
+
+**Create 5 Apps Script projects**
+
+Each project corresponds to a folder in this repo. Files with a `.js` extension on GitHub are script files in Apps Script. Files with an `.html` extension are HTML files. Include `appsscript.json` for each project — this file controls runtime permissions and can be enabled under project settings.
+
+| Apps Script Project | Files |
+|---|---|
+| App | `main.js`, `index.html`, `collect_create.html`, `create_elements.html`, `utilities.html`, `navigate.html`, `stylesheet.html` |
+| Gemini | `gemini.js`, `utilities.js` |
+| HTML Report | `main.js`, `index.html`, `global.html`, `create.html`, `export.html`, `navigate.html`, `change_page.html`, `stylesheet.html` |
+| Slides Report | `create_report.js`, `images.js`, `utilities.js` |
+| SharedUtilities | `read_data.js`, `export.js`, `schema.js`, `utilities.js` |
+
+**Library dependencies**
+
+Import each library into the corresponding project via the Apps Script Libraries panel using the script ID of the source project.
+
+| Project | Libraries to import |
+|---|---|
+| App | SharedUtilities, Gemini, SlidesReport |
+| Gemini | SharedUtilities |
+| HTML Report | SharedUtilities |
+| Slides Report | SharedUtilities |
+| SharedUtilities | SlidesReport |
+
+**Web app deployment**
+
+Deploy App as a web app. Execute as your account, access set to anyone.
+
+**API key**
+
+Store your Gemini API key as a script property in the Gemini project under the key `GOOGLE_API_KEY`.
